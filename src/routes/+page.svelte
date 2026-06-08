@@ -51,17 +51,92 @@
     projects: ProjectPayload[];
     statusCounts: StatusCount;
   }
+   interface HackatimeProject {
+    name: string;
+    hours: number;
+    languages: string[];
+    firstHeartbeat: number;
+  }
+
+   interface DebugInfo {
+    infoStatus: number;
+    projectsStatus: number;
+    totalProjectsReturned: number;
+    linkedNames: string[];
+    availableNames: string[];
+  }
+
+   interface ProjectData {
+    projectId: string;
+    hackatimeProjects: HackatimeProject[];
+    categories: any[]; // Replace 'any' with a specific type if categories contain data later (e.g., string[])
+    totalHours: number;
+    earliestHeartbeat: number;
+    previousApprovedHours: number;
+    previousInternalHours: number;
+    trustLevel: string; // Could be a union type like 'blue' | 'green' | 'red' if you have a fixed set of levels
+    linkedBanned: boolean;
+    linkedEmail: string | null;
+    linkedSlackUid: string;
+    beestEmail: string | null;
+    beestSlackId: string;
+    emailMismatch: boolean;
+    unifiedDuplicate: boolean;
+    unifiedError: boolean;
+    debug: DebugInfo;
+  }
   import { Badge } from "$lib/components/ui/badge/index.js";
   const { data } = $props();
   const projects = data.projects;
   const statusCounts = data.statusCounts;
   let currentProject: ProjectPayload | null = $state(null);
-
-
-  const selectProject = (project: ProjectPayload) => {
+  let currentHackatimeProjects: ProjectData | null = $state(null);
+  const selectProject = async (project: ProjectPayload) => {
     currentProject = project;
+    const [hackatime, aiSummary] = await Promise.all([
+      fetch(`/hackatime`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          
+        },
+        body: JSON.stringify({
+          projectId: project.id,
+        }),
+      }).then((res) =>
+        res.json()
+
+      ) as Promise<ProjectData>,
+    fetch(`/genJust`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          description: project.description,
+        }),
+      }).then((res) =>
+        res.json()
+
+      ) as Promise<{ justification: string }>,
+    ]);
+            console.log(hackatime)
+    currentHackatimeProjects = hackatime;
   };
-  
+  	function buildJustification(adjustedHours: number, label: string, hackatimeData: ProjectData | null, currentProject: ProjectPayload | null) {
+		if (!hackatimeData) return;
+		
+
+		const proj = currentProject;
+		const updateNote = proj?.isUpdate ? ' (this is an update to an existing project)' : '';
+		const htNames = (hackatimeData.hackatimeProjects ?? []).map(p => p.name).join(', ');
+		const htNamesNote = htNames ? `\nHackatime projects: ${htNames}` : '';
+		const prevHours = hackatimeData.previousApprovedHours ?? 0;
+		
+		const deltaNote = prevHours > 0 ? `\nPreviously approved: ${prevHours}h — this ship's delta: ${adjustedHours}h (project total after: ${Math.round((prevHours + adjustedHours) * 10) / 10}h)` : '';
+		const next = `the user tracked ${hackatimeData.totalHours} hours on the project through hackatime (${label} to ${adjustedHours}h of new work)${updateNote}${htNamesNote}${deltaNote}\n`;
+		return next;
+	}
 </script>
 
 <main class="dark h-screen w-screen bg-background">
@@ -75,13 +150,13 @@
           <Sidebar.GroupContent>
             <Sidebar.Menu>
               {#each projects as project (project.id)}
-              {#if project.status === "unreviewed"}
-                <Sidebar.MenuItem>
-                  <Sidebar.MenuButton onclick={() => selectProject(project)}>
+                {#if project.status === "unreviewed"}
+                  <Sidebar.MenuItem>
+                    <Sidebar.MenuButton onclick={() => selectProject(project)}>
                       <DotIcon />
                       <span>{project.name}</span>
                     </Sidebar.MenuButton>
-                </Sidebar.MenuItem>
+                  </Sidebar.MenuItem>
                 {/if}
               {/each}
             </Sidebar.Menu>
@@ -120,9 +195,15 @@
           class="other-info w-[calc(50%-250px)] text-sm text-muted-foreground font-sans"
         >
           <ul>
-            <li>Hackatime Project: {currentProject?.hackatimeProjectName.join(', ')}</li>
+            <li>
+              Hackatime Project: {currentProject?.hackatimeProjectName.join(
+                ", ",
+              )}
+            </li>
             <li>AI Usage: {currentProject?.aiUse}</li>
-            <li>Note To Reviewers: {currentProject?.latestSubmission.reviewerNote}</li>
+            <li>
+              Note To Reviewers: {currentProject?.latestSubmission.reviewerNote}
+            </li>
           </ul>
         </div>
         <img
@@ -132,7 +213,7 @@
         />
       </div>
       <Badge variant="outline" class="text-lg p-3 mb-4 rounded-full"
-        >Hackatime: 5h</Badge
+        >Hackatime: {currentHackatimeProjects?.totalHours || 0}h</Badge
       >
       <Field.Set class="w-1/2">
         <Field.Legend>Review</Field.Legend>

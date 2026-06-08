@@ -1,3 +1,4 @@
+import { AUTH_TOKEN } from '$env/static/private';
 import type { RequestHandler } from '@sveltejs/kit';
 export interface HackatimeProject {
   name: string;
@@ -35,5 +36,13 @@ export interface ProjectData {
 }
 export const POST: RequestHandler = async ({ request }) => {
     const { projectId } = await request.json();
-    const res = await fetch(`/api/admin/projects/${projectId}/hackatime`);
+    const res = await fetch(`https://beest.hackclub.com/api/admin/projects/${projectId}/hackatime`,{
+        method: "GET",
+        headers: {
+            'Cookie': `auth_token=${AUTH_TOKEN}`,
+            'Content-Type': 'application/json'
+        }
+    });
+    const json = await res.json() as ProjectData;
+    return new Response(JSON.stringify(json));
 }
