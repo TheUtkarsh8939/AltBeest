@@ -19,7 +19,7 @@ export interface ProjectPayload {
   name: string;
   description: string;
   projectType: string; // Adjusted to common project types
-  status: 'approved' | 'changes_needed' | 'unreviewed' | 'fraud_pending';
+  status: 'approved' | 'changes_needed' | 'unreviewed' | 'fraud_pending' | 'ban';
   codeUrl: string;
   demoUrl: string;
   readmeUrl: string;

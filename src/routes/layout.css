@@ -5,6 +5,15 @@
 @import "@fontsource-variable/montserrat";
 
 @custom-variant dark (&:is(.dark *));
+*{
+	/* overflow-x: hidden; */
+	
+}
+*::-webkit-scrollbar{
+	width:0px;
+	height: 0px;
+	background: transparent;
+}
 
 :root {
 	--background: oklch(1 0 0);
